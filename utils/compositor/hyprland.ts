@@ -18,6 +18,42 @@ function getHyprland() {
   }
 }
 
+// Map AstalHyprland objects to compositor-agnostic types
+function toMonitor(m: any, focused: boolean): Monitor {
+  return {
+    name: m.get_name(),
+    width: m.get_width(),
+    height: m.get_height(),
+    x: m.get_x(),
+    y: m.get_y(),
+    focused,
+    scale: m.get_scale(),
+  };
+}
+
+function toWorkspace(ws: any, focused: boolean): Workspace {
+  return {
+    id: ws.get_id(),
+    name: ws.get_name(),
+    focused,
+    occupied: ws.get_clients().length > 0,
+    monitor: ws.get_monitor()?.get_name() || "",
+  };
+}
+
+function toClient(c: any, focused: boolean): Client {
+  return {
+    address: c.get_address(),
+    title: c.get_title(),
+    class: c.get_class(),
+    workspace: c.get_workspace()?.get_id() || 0,
+    monitor: c.get_monitor()?.get_name() || "",
+    floating: c.get_floating(),
+    fullscreen: c.get_fullscreen() !== 0,
+    focused,
+  };
+}
+
 // Create a unified reactive interface of compositor data to use in components
 @register({ GTypeName: "HyprlandAdapter" })
 export class HyprlandAdapter
@@ -48,91 +84,36 @@ export class HyprlandAdapter
     this.focusedMonitor = createBinding(
       this.hyprland,
       "focused-monitor",
-    )((monitor: any | null): Monitor | null => {
-      if (!monitor) return null;
-      return {
-        name: monitor.get_name(),
-        width: monitor.get_width(),
-        height: monitor.get_height(),
-        x: monitor.get_x(),
-        y: monitor.get_y(),
-        focused: true,
-        scale: monitor.get_scale(),
-      };
-    });
+    )((m: any | null) => (m ? toMonitor(m, true) : null));
 
     this.monitors = createBinding(
       this.hyprland,
       "monitors",
-    )((monitors: any[]): Monitor[] => {
-      return monitors.map((m) => ({
-        name: m.get_name(),
-        width: m.get_width(),
-        height: m.get_height(),
-        x: m.get_x(),
-        y: m.get_y(),
-        focused: m.get_focused(),
-        scale: m.get_scale(),
-      }));
-    });
+    )((monitors: any[]) => monitors.map((m) => toMonitor(m, m.get_focused())));
 
     this.focusedWorkspace = createBinding(
       this.hyprland,
       "focused-workspace",
-    )((workspace: any | null): Workspace | null => {
-      if (!workspace) return null;
-      return {
-        id: workspace.get_id(),
-        name: workspace.get_name(),
-        focused: true,
-        occupied: workspace.get_clients().length > 0,
-        monitor: workspace.get_monitor()?.get_name() || "",
-      };
-    });
+    )((ws: any | null) => (ws ? toWorkspace(ws, true) : null));
 
     this.workspaces = createBinding(
       this.hyprland,
       "workspaces",
-    )((workspaces: any[]): Workspace[] => {
+    )((workspaces: any[]) => {
       const focused = this.hyprland.get_focused_workspace();
-      return workspaces.map((ws) => ({
-        id: ws.get_id(),
-        name: ws.get_name(),
-        focused: ws === focused,
-        occupied: ws.get_clients().length > 0,
-        monitor: ws.get_monitor()?.get_name() || "",
-      }));
+      return workspaces.map((ws) => toWorkspace(ws, ws === focused));
     });
 
     this.focusedClient = createBinding(
       this.hyprland,
       "focused-client",
-    )((client: any | null): Client | null => {
-      if (!client) return null;
-      return {
-        address: client.get_address(),
-        title: client.get_title(),
-        class: client.get_class(),
-        workspace: client.get_workspace()?.get_id() || 0,
-        monitor: client.get_monitor()?.get_name() || "",
-        floating: client.get_floating(),
-        fullscreen: client.get_fullscreen() !== 0,
-        focused: true,
-      };
-    });
+    )((c: any | null) => (c ? toClient(c, true) : null));
 
     const getClientsList = (): Client[] => {
       const focused = this.hyprland.get_focused_client();
-      return this.hyprland.get_clients().map((client: any) => ({
-        address: client.get_address(),
-        title: client.get_title(),
-        class: client.get_class(),
-        workspace: client.get_workspace()?.get_id() || 0,
-        monitor: client.get_monitor()?.get_name() || "",
-        floating: client.get_floating(),
-        fullscreen: client.get_fullscreen() !== 0,
-        focused: client === focused,
-      }));
+      return this.hyprland
+        .get_clients()
+        .map((c: any) => toClient(c, c === focused));
     };
 
     this.clients = createConnection(

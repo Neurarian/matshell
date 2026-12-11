@@ -124,24 +124,30 @@ export class HyprlandAdapter
     );
   }
 
+  private dsp(lua: string): void {
+    this.hyprland.dispatch(lua, "");
+  }
+
   isAvailable(): boolean {
-    try {
-      return !!this.hyprland;
-    } catch {
-      return false;
-    }
+    return !!this.hyprland;
   }
 
   focusWorkspace(id: string | number): void {
-    this.hyprland.dispatch("workspace", String(id));
+    const ws = /^-?\d+$/.test(String(id))
+      ? String(id)
+      : JSON.stringify(`name:${id}`);
+    this.dsp(`hl.dsp.focus({ workspace = ${ws} })`);
   }
 
   focusClient(address: string): void {
-    try {
-      this.hyprland.dispatch("focuswindow", `address:0x${address}`);
-    } catch (e) {
-      console.error("Failed to focus client:", e);
+    if (!/^[0-9a-f]+$/i.test(address)) {
+      console.error("focusClient: unexpected address", address);
+      return;
     }
+    this.dsp(
+      // Build the selector in Lua:
+      `hl.dsp.focus({ window = ("address:0x%x"):format(0x${address}) })`,
+    );
   }
 
   matchMonitor(compositorMonitor: Monitor): Gdk.Monitor | null {

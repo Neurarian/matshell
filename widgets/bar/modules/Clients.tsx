@@ -56,7 +56,8 @@ export function Clients({ gdkmonitor }: ClientsContainerProps = {}) {
         ? clients.filter((c) => c.monitor === monitorName)
         : clients;
 
-      const sorted = filteredClients.sort(
+      // Copy before sorting to not mutate it in place
+      const sorted = [...filteredClients].sort(
         (a, b) => Number(a.workspace) - Number(b.workspace),
       );
 
